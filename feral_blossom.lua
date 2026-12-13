@@ -5,10 +5,10 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local SELF_RAW_URL = "https://raw.githubusercontent.com/Milk1way-Mr/ferall_blossoms/main/feral_blossom.lua" --
+local env = (getgenv and getgenv()) or _G
 
-local DEFAULT_POS_A = CFrame.new(1128, 4189, 5165) --[cite: 1]
-local DEFAULT_POS_B = CFrame.new(-5913, 3998, 436) --[cite: 1]
+local DEFAULT_POS_A = CFrame.new(1128, 4189, 5165)
+local DEFAULT_POS_B = CFrame.new(-5913, 3998, 436)
 
 local pointA: CFrame? = DEFAULT_POS_A
 local pointB: CFrame? = DEFAULT_POS_B
@@ -29,42 +29,29 @@ local THEME = {
 	textMuted = Color3.fromRGB(165, 115, 138),
 }
 
--- Перевзвод очереди на следующий плейс при каждом запуске скрипта
-local function queueSelfOnTeleport()
-	local qtp = queue_on_teleport
-		or queueonteleport
-		or (syn and syn.queue_on_teleport)
+local function getQueueFn()
+	return (syn and syn.queue_on_teleport)
+		or queue_on_teleport
 		or (fluxus and fluxus.queue_on_teleport)
-		or (krnl and krnl.queue_on_teleport)
-
-	if type(qtp) ~= "function" then
-		return
-	end
-
-	local payload = string.format([[
-		if not game:IsLoaded() then
-			game.Loaded:Wait()
-		end
-		task.wait(0.6)
-		local ok, src = pcall(function()
-			return game:HttpGet(%q, true)
-		end)
-		if ok and type(src) == "string" and #src > 0 then
-			local fn = loadstring(src)
-			if type(fn) == "function" then
-				pcall(fn)
-			end
-		end
-	]], SELF_RAW_URL)
-
-	pcall(qtp, payload)
+		or queueonteleport
+		or (env and (env.queue_on_teleport or env.queueonteleport))
 end
 
-queueSelfOnTeleport()
-LocalPlayer.OnTeleport:Connect(function(state)
-	if state == Enum.TeleportState.Started or state == Enum.TeleportState.InProgress then
-		queueSelfOnTeleport()
+local function armNextTeleport()
+	local qot = getQueueFn()
+	local src = env and env.FeralBlossomSource
+	if type(qot) == "function" and type(src) == "string" and #src > 0 then
+		pcall(qot, src)
 	end
+end
+
+task.spawn(function()
+	task.wait(1.5)
+	armNextTeleport()
+end)
+
+LocalPlayer.OnTeleport:Connect(function()
+	armNextTeleport()
 end)
 
 local function getRoot(char: Model?): BasePart?
