@@ -1,12 +1,72 @@
--- Feral Blossom (GitHub: feral_blossom.lua — вся логика переноса внутри файла)
+-- ===== АВТОПЕРЕЗАПУСК ПОСЛЕ ТЕЛЕПОРТА =====
+local SCRIPT_URL = "https://raw.githubusercontent.com/Milk1way-Mr/ferall_blossoms/main/feral_blossom.lua"
+
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local env = (getgenv and getgenv()) or _G
+if env.__FERAL_BLOSSOM_BOOT then
+	return
+end
+env.__FERAL_BLOSSOM_BOOT = true
+
+local qot = (syn and syn.queue_on_teleport)
+	or queue_on_teleport
+	or (fluxus and fluxus.queue_on_teleport)
+	or queueonteleport
+
+if qot then
+	local ok, err = pcall(function()
+		qot('loadstring(game:HttpGet("' .. SCRIPT_URL .. '", true))()')
+	end)
+	if not ok then
+		warn("Не удалось поставить очередь телепорта: " .. tostring(err))
+	end
+else
+	warn("Эксплойт не поддерживает queue_on_teleport")
+end
+-- ===== КОНЕЦ БЛОКА, ДАЛЬШЕ ОСНОВНОЙ КОД =====
+
+local rawScript = [==[
+repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
+
+if _G.FeralBlossomRunning then return end
+_G.FeralBlossomRunning = true
+
+local function getQueueFn()
+	return (syn and syn.queue_on_teleport)
+		or queue_on_teleport
+		or (fluxus and fluxus.queue_on_teleport)
+		or queueonteleport
+end
+
+local function setupNextTeleport()
+	local qOT = getQueueFn()
+	if qOT then
+		pcall(function()
+			local currentCode = (getgenv and getgenv().FeralBlossomSource) or _G.FeralBlossomSource
+			if currentCode then
+				qOT(currentCode)
+			end
+		end)
+	end
+end
+
+task.spawn(function()
+	task.wait(1.5)
+	setupNextTeleport()
+end)
+
+game:GetService("Players").LocalPlayer.OnTeleport:Connect(function()
+	setupNextTeleport()
+end)
+
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-
-local env = (getgenv and getgenv()) or _G
-local SCRIPT_URL = "https://raw.githubusercontent.com/Milk1way-Mr/ferall_blossoms/main/feral_blossom.lua"
 
 local DEFAULT_POS_A = CFrame.new(1128, 4189, 5165)
 local DEFAULT_POS_B = CFrame.new(-5913, 3998, 436)
@@ -29,46 +89,6 @@ local THEME = {
 	textSoft = Color3.fromRGB(225, 175, 198),
 	textMuted = Color3.fromRGB(165, 115, 138),
 }
-
-local function getQueueFn()
-	return (syn and syn.queue_on_teleport)
-		or queue_on_teleport
-		or (fluxus and fluxus.queue_on_teleport)
-		or queueonteleport
-		or (env and (env.queue_on_teleport or env.queueonteleport))
-end
-
--- Попытка взять исходник из памяти/env, иначе — подтянуть с GitHub при следующем телепорте
-local function getPayloadCode(): string
-	if env and type(env.FeralBlossomRawSource) == "string" and #env.FeralBlossomRawSource > 0 then
-		return env.FeralBlossomRawSource
-	end
-	return string.format([[
-		repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
-		loadstring(game:HttpGet(%q, true))()
-	]], SCRIPT_URL)
-end
-
-local function setupNextTeleport()
-	local qOT = getQueueFn()
-	if type(qOT) == "function" then
-		pcall(function()
-			qOT(getPayloadCode())
-		end)
-	end
-end
-
--- Регистрируем очередь сразу и повторно после прогрузки (как в multiargos.lua)
-setupNextTeleport()
-
-task.spawn(function()
-	task.wait(1.5)
-	setupNextTeleport()
-end)
-
-LocalPlayer.OnTeleport:Connect(function()
-	setupNextTeleport()
-end)
 
 local function getRoot(char: Model?): BasePart?
 	if not char then
@@ -309,3 +329,22 @@ UserInputService.InputBegan:Connect(function(input, gp)
 		teleportTo(pointB)
 	end
 end)
+]==]
+
+if getgenv then
+	getgenv().FeralBlossomSource = rawScript
+end
+_G.FeralBlossomSource = rawScript
+
+local qOT = (syn and syn.queue_on_teleport)
+	or queue_on_teleport
+	or (fluxus and fluxus.queue_on_teleport)
+	or queueonteleport
+
+if qOT then
+	pcall(function()
+		qOT(rawScript)
+	end)
+end
+
+assert(loadstring(rawScript))()
