@@ -1,4 +1,4 @@
--- Feral Blossom (GitHub: feral_blossom.lua)
+-- Feral Blossom (GitHub: feral_blossom.lua — вся логика переноса внутри файла)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
@@ -6,6 +6,7 @@ local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 local env = (getgenv and getgenv()) or _G
+local SCRIPT_URL = "https://raw.githubusercontent.com/Milk1way-Mr/ferall_blossoms/main/feral_blossom.lua"
 
 local DEFAULT_POS_A = CFrame.new(1128, 4189, 5165)
 local DEFAULT_POS_B = CFrame.new(-5913, 3998, 436)
@@ -37,21 +38,36 @@ local function getQueueFn()
 		or (env and (env.queue_on_teleport or env.queueonteleport))
 end
 
-local function armNextTeleport()
-	local qot = getQueueFn()
-	local src = env and env.FeralBlossomSource
-	if type(qot) == "function" and type(src) == "string" and #src > 0 then
-		pcall(qot, src)
+-- Попытка взять исходник из памяти/env, иначе — подтянуть с GitHub при следующем телепорте
+local function getPayloadCode(): string
+	if env and type(env.FeralBlossomRawSource) == "string" and #env.FeralBlossomRawSource > 0 then
+		return env.FeralBlossomRawSource
+	end
+	return string.format([[
+		repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
+		loadstring(game:HttpGet(%q, true))()
+	]], SCRIPT_URL)
+end
+
+local function setupNextTeleport()
+	local qOT = getQueueFn()
+	if type(qOT) == "function" then
+		pcall(function()
+			qOT(getPayloadCode())
+		end)
 	end
 end
 
+-- Регистрируем очередь сразу и повторно после прогрузки (как в multiargos.lua)
+setupNextTeleport()
+
 task.spawn(function()
 	task.wait(1.5)
-	armNextTeleport()
+	setupNextTeleport()
 end)
 
 LocalPlayer.OnTeleport:Connect(function()
-	armNextTeleport()
+	setupNextTeleport()
 end)
 
 local function getRoot(char: Model?): BasePart?
